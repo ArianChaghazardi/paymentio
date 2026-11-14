@@ -868,7 +868,8 @@ class Paymentio_DB {
         );
 
         // 6. Recent transactions (last 4)
-        $recent_tx = self::get_transactions( array( 'limit' => 4 ) );
+        $tx_res    = self::get_transactions( array( 'limit' => 4 ) );
+        $recent_tx = ! empty( $tx_res['items'] ) && is_array( $tx_res['items'] ) ? $tx_res['items'] : array();
 
         return array(
             'today'               => $today,

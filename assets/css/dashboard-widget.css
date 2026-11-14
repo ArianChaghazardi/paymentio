@@ -1,16 +1,23 @@
 /**
  * Paymentio WordPress Dashboard Widget Styles
- * Sleek, High-Utility Fintech Aesthetics
- * Fully Scoped & Responsive
+ * Sleek, Ultra-Responsive Fintech Aesthetics
+ * Full Container Query Architecture
  *
  * @package Paymentio
  * @author Arian Chaghazardi
  * @developer HectorTM
  */
 
+/* WordPress Dashboard Widget Container */
+#paymentio_dashboard_overview {
+    container-type: inline-size;
+    container-name: paymentio-widget;
+}
+
 #paymentio_dashboard_overview .inside {
     margin: 0;
     padding: 0;
+    overflow: hidden;
 }
 
 .paymentio-dw-widget {
@@ -18,10 +25,11 @@
     color: #1e293b;
     background: #ffffff;
     box-sizing: border-box;
-    padding: 16px;
-    line-height: 1.5;
+    padding: 14px;
+    line-height: 1.4;
     direction: rtl;
     text-align: right;
+    width: 100%;
 }
 
 .paymentio-dw-widget *,
@@ -35,57 +43,66 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    padding-bottom: 14px;
+    gap: 8px;
+    padding-bottom: 12px;
     border-bottom: 1px solid #f1f5f9;
-    margin-bottom: 14px;
+    margin-bottom: 12px;
     flex-wrap: wrap;
 }
 
 .paymentio-dw-brand {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
+    min-width: 0;
 }
 
 .paymentio-dw-icon-badge {
-    width: 34px;
-    height: 34px;
-    border-radius: 10px;
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
     background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
     color: #ffffff;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 4px 10px rgba(2, 132, 199, 0.25);
+    flex-shrink: 0;
+    box-shadow: 0 3px 8px rgba(2, 132, 199, 0.22);
+}
+
+.paymentio-dw-title-wrap {
+    min-width: 0;
 }
 
 .paymentio-dw-title-wrap h4 {
     margin: 0;
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 700;
     color: #0f172a;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
+    flex-wrap: wrap;
+    line-height: 1.3;
 }
 
 .paymentio-dw-status-pill {
-    font-size: 11px;
-    font-weight: 500;
-    padding: 2px 8px;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 7px;
     border-radius: 999px;
     background: #ecfdf5;
     color: #059669;
     border: 1px solid #a7f3d0;
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 4px;
+    white-space: nowrap;
 }
 
 .paymentio-dw-pulse-dot {
-    width: 6px;
-    height: 6px;
+    width: 5px;
+    height: 5px;
     border-radius: 50%;
     background: #10b981;
     display: inline-block;
@@ -94,22 +111,24 @@
 .paymentio-dw-filter-tabs {
     display: inline-flex;
     background: #f1f5f9;
-    padding: 3px;
-    border-radius: 8px;
+    padding: 2px;
+    border-radius: 7px;
     gap: 2px;
+    flex-shrink: 0;
 }
 
 .paymentio-dw-tab-btn {
     border: none;
     background: transparent;
-    padding: 4px 12px;
-    font-size: 12px;
+    padding: 4px 10px;
+    font-size: 11px;
     font-family: inherit;
     font-weight: 500;
     color: #64748b;
-    border-radius: 6px;
+    border-radius: 5px;
     cursor: pointer;
     transition: all 0.15s ease;
+    white-space: nowrap;
 }
 
 .paymentio-dw-tab-btn:hover {
@@ -128,11 +147,11 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    padding: 10px 14px;
-    border-radius: 10px;
-    margin-bottom: 14px;
-    font-size: 13px;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    margin-bottom: 12px;
+    font-size: 12px;
     flex-wrap: wrap;
 }
 
@@ -145,21 +164,23 @@
 .paymentio-dw-alert-content {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
+    min-width: 0;
 }
 
 .paymentio-dw-alert-btn {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    padding: 4px 10px;
+    gap: 4px;
+    padding: 4px 9px;
     font-size: 11px;
     font-weight: 600;
     font-family: inherit;
-    border-radius: 6px;
+    border-radius: 5px;
     text-decoration: none;
     background: #d97706;
     color: #ffffff !important;
+    white-space: nowrap;
     transition: background 0.15s ease;
 }
 
@@ -167,29 +188,37 @@
     background: #b45309;
 }
 
-/* Primary KPI Stats Grid */
+/* Primary KPI Stats Grid (Adaptive 2-Column Default, 4-Column on wide) */
 .paymentio-dw-stats-grid {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
-    gap: 10px;
-    margin-bottom: 14px;
+    gap: 8px;
+    margin-bottom: 12px;
 }
 
-@media (min-width: 900px) {
+@container paymentio-widget (min-width: 680px) {
     .paymentio-dw-stats-grid {
         grid-template-columns: repeat(4, 1fr);
+    }
+}
+
+@container paymentio-widget (max-width: 320px) {
+    .paymentio-dw-stats-grid {
+        grid-template-columns: 1fr;
     }
 }
 
 .paymentio-dw-card {
     background: #f8fafc;
     border: 1px solid #e2e8f0;
-    border-radius: 10px;
-    padding: 12px;
+    border-radius: 9px;
+    padding: 10px 12px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    gap: 6px;
+    gap: 4px;
+    min-width: 0;
+    overflow: hidden;
     transition: transform 0.15s ease, border-color 0.15s ease;
 }
 
@@ -202,21 +231,26 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 6px;
 }
 
 .paymentio-dw-card-label {
-    font-size: 12px;
-    font-weight: 500;
+    font-size: 11.5px;
+    font-weight: 600;
     color: #64748b;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .paymentio-dw-card-icon {
-    width: 28px;
-    height: 28px;
-    border-radius: 8px;
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    flex-shrink: 0;
 }
 
 .paymentio-dw-card-icon.emerald {
@@ -240,71 +274,87 @@
 }
 
 .paymentio-dw-card-value {
-    font-size: 18px;
+    font-size: 16px;
     font-weight: 800;
     color: #0f172a;
-    line-height: 1.2;
-    margin-top: 2px;
+    line-height: 1.25;
+    margin: 2px 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .paymentio-dw-card-value small {
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 500;
     color: #64748b;
-    margin-right: 4px;
+    margin-right: 3px;
 }
 
 .paymentio-dw-card-sub {
-    font-size: 11px;
+    font-size: 10.5px;
     color: #64748b;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 4px;
+    flex-wrap: wrap;
+    line-height: 1.3;
 }
 
 .paymentio-dw-rate-pill {
-    font-size: 10px;
+    font-size: 9.5px;
     font-weight: 700;
-    padding: 2px 6px;
+    padding: 1px 6px;
     border-radius: 999px;
     background: #dcfce7;
     color: #15803d;
+    white-space: nowrap;
+}
+
+.paymentio-dw-tag-sub {
+    font-size: 9.5px;
+    background: #f1f5f9;
+    color: #475569;
+    padding: 1px 5px;
+    border-radius: 4px;
+    white-space: nowrap;
 }
 
 /* 7-Day Trend Chart Section */
 .paymentio-dw-chart-box {
     background: #f8fafc;
     border: 1px solid #e2e8f0;
-    border-radius: 10px;
-    padding: 14px;
-    margin-bottom: 14px;
+    border-radius: 9px;
+    padding: 10px 12px;
+    margin-bottom: 12px;
 }
 
 .paymentio-dw-chart-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 12px;
+    margin-bottom: 8px;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 6px;
 }
 
 .paymentio-dw-chart-title {
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 700;
     color: #334155;
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
 }
 
 .paymentio-dw-chart-meta {
-    font-size: 11px;
+    font-size: 10.5px;
     color: #64748b;
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 6px;
+    flex-wrap: wrap;
 }
 
 .paymentio-dw-chart-meta strong {
@@ -320,6 +370,7 @@
 .paymentio-dw-chart-svg {
     width: 100%;
     height: auto;
+    max-height: 115px;
     display: block;
     overflow: visible;
 }
@@ -329,20 +380,20 @@
 }
 
 .paymentio-dw-chart-bar-group:hover .paymentio-dw-bar-fill {
-    filter: brightness(1.12);
+    filter: brightness(1.15);
 }
 
 .paymentio-dw-bar-track {
-    fill: #e2e8f0;
+    fill: #f1f5f9;
 }
 
 .paymentio-dw-bar-fill {
-    transition: height 0.3s cubic-bezier(0.4, 0, 0.2, 1), y 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: height 0.25s cubic-bezier(0.4, 0, 0.2, 1), y 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .paymentio-dw-chart-label {
     font-family: inherit;
-    font-size: 11px;
+    font-size: 10px;
     font-weight: 500;
     fill: #64748b;
     text-anchor: middle;
@@ -350,7 +401,7 @@
 
 .paymentio-dw-chart-label-date {
     font-family: inherit;
-    font-size: 9px;
+    font-size: 8.5px;
     fill: #94a3b8;
     text-anchor: middle;
 }
@@ -363,13 +414,13 @@
 /* Tooltip on SVG bar hover */
 .paymentio-dw-tooltip {
     position: absolute;
-    bottom: 100%;
+    bottom: calc(100% - 10px);
     transform: translateX(-50%);
     background: #0f172a;
     color: #ffffff;
-    padding: 6px 10px;
-    border-radius: 6px;
-    font-size: 11px;
+    padding: 5px 8px;
+    border-radius: 5px;
+    font-size: 10.5px;
     line-height: 1.3;
     pointer-events: none;
     white-space: nowrap;
@@ -391,32 +442,33 @@
 
 /* Channel & Gateways Distribution */
 .paymentio-dw-section {
-    margin-bottom: 14px;
+    margin-bottom: 12px;
 }
 
 .paymentio-dw-section-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 8px;
+    margin-bottom: 6px;
+    gap: 6px;
 }
 
 .paymentio-dw-section-title {
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 700;
     color: #334155;
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
 }
 
 .paymentio-dw-progress-wrap {
-    height: 8px;
+    height: 7px;
     background: #e2e8f0;
     border-radius: 999px;
     overflow: hidden;
     display: flex;
-    margin-bottom: 8px;
+    margin-bottom: 6px;
 }
 
 .paymentio-dw-progress-online {
@@ -434,39 +486,41 @@
 .paymentio-dw-ratio-labels {
     display: flex;
     justify-content: space-between;
-    font-size: 11px;
+    font-size: 10.5px;
     color: #64748b;
-    margin-bottom: 10px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+    gap: 4px;
 }
 
 .paymentio-dw-ratio-indicator {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 4px;
 }
 
 .paymentio-dw-ratio-dot-online {
-    width: 8px;
-    height: 8px;
+    width: 7px;
+    height: 7px;
     border-radius: 50%;
     background: #0284c7;
 }
 
 .paymentio-dw-ratio-dot-card {
-    width: 8px;
-    height: 8px;
+    width: 7px;
+    height: 7px;
     border-radius: 50%;
     background: #6366f1;
 }
 
-/* Gateways Chips Grid */
+/* Gateways Chips Grid (2 columns default, 4 on wide) */
 .paymentio-dw-gw-grid {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
-    gap: 8px;
+    gap: 6px;
 }
 
-@media (min-width: 900px) {
+@container paymentio-widget (min-width: 650px) {
     .paymentio-dw-gw-grid {
         grid-template-columns: repeat(4, 1fr);
     }
@@ -475,12 +529,13 @@
 .paymentio-dw-gw-chip {
     background: #ffffff;
     border: 1px solid #e2e8f0;
-    border-radius: 8px;
-    padding: 8px 10px;
+    border-radius: 7px;
+    padding: 6px 8px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     font-size: 11px;
+    min-width: 0;
 }
 
 .paymentio-dw-gw-name {
@@ -488,14 +543,19 @@
     color: #1e293b;
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .paymentio-dw-gw-status {
-    font-size: 10px;
-    font-weight: 500;
-    padding: 1px 6px;
+    font-size: 9.5px;
+    font-weight: 600;
+    padding: 1px 5px;
     border-radius: 4px;
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .paymentio-dw-gw-status.active {
@@ -510,10 +570,10 @@
 
 /* Recent Transactions Mini List */
 .paymentio-dw-tx-list {
-    margin-bottom: 14px;
+    margin-bottom: 12px;
     background: #ffffff;
     border: 1px solid #e2e8f0;
-    border-radius: 10px;
+    border-radius: 8px;
     overflow: hidden;
 }
 
@@ -521,10 +581,11 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 9px 12px;
+    padding: 7px 10px;
     border-bottom: 1px solid #f1f5f9;
-    font-size: 12px;
-    gap: 8px;
+    font-size: 11.5px;
+    gap: 6px;
+    flex-wrap: wrap;
     transition: background 0.15s ease;
 }
 
@@ -539,13 +600,15 @@
 .paymentio-dw-tx-left {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
+    min-width: 0;
 }
 
 .paymentio-dw-tx-order {
     font-weight: 700;
     color: #0284c7;
     text-decoration: none;
+    white-space: nowrap;
 }
 
 .paymentio-dw-tx-order:hover {
@@ -553,37 +616,46 @@
 }
 
 .paymentio-dw-tx-gw {
-    font-size: 10px;
+    font-size: 9.5px;
     font-weight: 500;
     color: #64748b;
     background: #f1f5f9;
-    padding: 2px 6px;
-    border-radius: 4px;
+    padding: 1px 5px;
+    border-radius: 3px;
+    white-space: nowrap;
 }
 
 .paymentio-dw-tx-customer {
     color: #475569;
-    font-size: 11px;
+    font-size: 10.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 110px;
 }
 
 .paymentio-dw-tx-right {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     text-align: left;
+    margin-right: auto;
 }
 
 .paymentio-dw-tx-amount {
     font-weight: 700;
     color: #0f172a;
+    font-size: 11.5px;
+    white-space: nowrap;
 }
 
 .paymentio-dw-badge {
-    font-size: 10px;
+    font-size: 9.5px;
     font-weight: 600;
-    padding: 2px 6px;
+    padding: 1px 6px;
     border-radius: 999px;
     display: inline-block;
+    white-space: nowrap;
 }
 
 .paymentio-dw-badge-completed {
@@ -602,40 +674,39 @@
 }
 
 .paymentio-dw-tx-time {
-    font-size: 10px;
+    font-size: 9.5px;
     color: #94a3b8;
+    white-space: nowrap;
 }
 
 .paymentio-dw-tx-empty {
-    padding: 18px;
+    padding: 14px;
     text-align: center;
     color: #94a3b8;
-    font-size: 12px;
+    font-size: 11.5px;
 }
 
-/* Quick Action Shortcuts Footer */
+/* Quick Action Shortcuts Footer (Clean 2x2 Grid, 4 Columns on wide) */
 .paymentio-dw-footer {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding-top: 12px;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+    padding-top: 10px;
     border-top: 1px solid #f1f5f9;
-    flex-wrap: wrap;
 }
 
-.paymentio-dw-actions {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
+@container paymentio-widget (min-width: 650px) {
+    .paymentio-dw-footer {
+        grid-template-columns: repeat(4, 1fr);
+    }
 }
 
 .paymentio-dw-btn {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 5px;
-    padding: 6px 10px;
+    padding: 6px 8px;
     font-size: 11px;
     font-family: inherit;
     font-weight: 600;
@@ -643,6 +714,10 @@
     text-decoration: none;
     transition: all 0.15s ease;
     border: 1px solid transparent;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    width: 100%;
 }
 
 .paymentio-dw-btn-outline {
@@ -659,11 +734,13 @@
 
 .paymentio-dw-btn-primary {
     background: #0284c7;
+    border-color: #0284c7;
     color: #ffffff !important;
 }
 
 .paymentio-dw-btn-primary:hover {
     background: #0369a1;
+    border-color: #0369a1;
 }
 
 .paymentio-dw-btn-badge {
