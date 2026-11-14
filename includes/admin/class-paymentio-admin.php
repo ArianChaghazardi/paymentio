@@ -49,6 +49,9 @@ class Paymentio_Admin {
 
         // WooCommerce Order Screen Metabox
         add_action( 'add_meta_boxes', array( $this, 'register_order_metabox' ) );
+
+        // WordPress Dashboard Widget
+        add_action( 'wp_dashboard_setup', array( $this, 'register_dashboard_widget' ) );
     }
 
     /**
@@ -136,7 +139,22 @@ class Paymentio_Admin {
      * @param string $hook
      */
     public function enqueue_admin_assets( $hook ) {
-        if ( strpos( $hook, 'paymentio' ) === false ) {
+        $is_paymentio_page = strpos( $hook, 'paymentio' ) !== false;
+        $is_dashboard      = 'index.php' === $hook;
+
+        if ( ! $is_paymentio_page && ! $is_dashboard ) {
+            return;
+        }
+
+        if ( $is_dashboard ) {
+            if ( current_user_can( 'manage_woocommerce' ) ) {
+                wp_enqueue_style(
+                    'paymentio-dashboard-widget',
+                    PAYMENTIO_URL . 'assets/css/dashboard-widget.css',
+                    array(),
+                    PAYMENTIO_VERSION
+                );
+            }
             return;
         }
 
@@ -686,5 +704,38 @@ class Paymentio_Admin {
             });
         </script>
         <?php
+    }
+
+    /**
+     * Register Paymentio WordPress Admin Dashboard Widget
+     */
+    public function register_dashboard_widget() {
+        if ( ! current_user_can( 'manage_woocommerce' ) ) {
+            return;
+        }
+
+        wp_add_dashboard_widget(
+            'paymentio_dashboard_overview',
+            'پیمنتیو | وضعیت پرداخت ها و تراکنش ها',
+            array( $this, 'render_dashboard_widget' )
+        );
+
+        // Position widget near the top of the main dashboard column
+        global $wp_meta_boxes;
+        if ( isset( $wp_meta_boxes['dashboard']['normal']['core']['paymentio_dashboard_overview'] ) ) {
+            $my_widget = array( 'paymentio_dashboard_overview' => $wp_meta_boxes['dashboard']['normal']['core']['paymentio_dashboard_overview'] );
+            unset( $wp_meta_boxes['dashboard']['normal']['core']['paymentio_dashboard_overview'] );
+            $wp_meta_boxes['dashboard']['normal']['core'] = array_merge( $my_widget, $wp_meta_boxes['dashboard']['normal']['core'] );
+        }
+    }
+
+    /**
+     * Render Paymentio WordPress Admin Dashboard Widget
+     */
+    public function render_dashboard_widget() {
+        $view_file = PAYMENTIO_PATH . 'includes/admin/views/dashboard-widget.php';
+        if ( file_exists( $view_file ) ) {
+            include $view_file;
+        }
     }
 }

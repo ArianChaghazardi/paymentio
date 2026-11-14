@@ -619,4 +619,269 @@ class Paymentio_DB {
 
         return true;
     }
+
+    /**
+     * Get aggregated statistics, chart trend and breakdown for WordPress Dashboard Widget
+     *
+     * @return array
+     */
+    public static function get_dashboard_widget_data() {
+        global $wpdb;
+        $table          = self::table_name();
+        $receipts_table = self::receipts_table_name();
+
+        $default_result = array(
+            'today'               => array(
+                'total_amount'  => 0.0,
+                'success_count' => 0,
+                'failed_count'  => 0,
+                'total_count'   => 0,
+            ),
+            'all_time'            => array(
+                'total_amount'  => 0.0,
+                'success_count' => 0,
+                'failed_count'  => 0,
+                'total_count'   => 0,
+                'success_rate'  => 0,
+            ),
+            'pending_receipts'    => 0,
+            'receipts_stats'      => array(
+                'total_count'    => 0,
+                'pending_count'  => 0,
+                'approved_count' => 0,
+                'rejected_count' => 0,
+                'total_amount'   => 0.0,
+            ),
+            'chart_7_days'        => array(),
+            'chart_max_amount'    => 0.0,
+            'week_total_amount'   => 0.0,
+            'week_success_count'  => 0,
+            'gateways_breakdown'  => array(),
+            'online_vs_card'      => array(
+                'online_count'  => 0,
+                'online_amount' => 0.0,
+                'card_count'    => 0,
+                'card_amount'   => 0.0,
+                'online_pct'    => 0,
+                'card_pct'      => 0,
+            ),
+            'recent_transactions' => array(),
+        );
+
+        if ( $wpdb->get_var( $wpdb->prepare( "SHOW TABLES LIKE %s", $table ) ) !== $table ) {
+            return $default_result;
+        }
+
+        // 1. All-time stats
+        $all_success = $wpdb->get_row( "SELECT COUNT(*) as count, COALESCE(SUM(amount), 0) as total_amount FROM {$table} WHERE status = 'completed'" );
+        $all_failed  = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table} WHERE status IN ('failed', 'cancelled')" );
+        $all_total   = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table}" );
+        $success_cnt = (int) ( $all_success->count ?? 0 );
+        $success_amt = (float) ( $all_success->total_amount ?? 0 );
+        $rate_denom  = $success_cnt + $all_failed;
+        $success_rate = ( $rate_denom > 0 ) ? round( ( $success_cnt / $rate_denom ) * 100 ) : 0;
+
+        $all_time = array(
+            'total_amount'  => $success_amt,
+            'success_count' => $success_cnt,
+            'failed_count'  => $all_failed,
+            'total_count'   => $all_total,
+            'success_rate'  => $success_rate,
+        );
+
+        // 2. Today stats
+        $today_date = current_time( 'Y-m-d' );
+        $today_success = $wpdb->get_row( $wpdb->prepare(
+            "SELECT COUNT(*) as count, COALESCE(SUM(amount), 0) as total_amount FROM {$table} WHERE status = 'completed' AND DATE(created_at) = %s",
+            $today_date
+        ) );
+        $today_failed = (int) $wpdb->get_var( $wpdb->prepare(
+            "SELECT COUNT(*) FROM {$table} WHERE status IN ('failed', 'cancelled') AND DATE(created_at) = %s",
+            $today_date
+        ) );
+        $today_total = (int) $wpdb->get_var( $wpdb->prepare(
+            "SELECT COUNT(*) FROM {$table} WHERE DATE(created_at) = %s",
+            $today_date
+        ) );
+
+        $today = array(
+            'total_amount'  => (float) ( $today_success->total_amount ?? 0 ),
+            'success_count' => (int) ( $today_success->count ?? 0 ),
+            'failed_count'  => $today_failed,
+            'total_count'   => $today_total,
+        );
+
+        // 3. Receipts stats
+        $pending_receipts = self::get_pending_receipts_count();
+        $receipts_stats   = self::get_receipts_stats();
+
+        // 4. Last 7 Days trend
+        $days_map = array();
+        $persian_day_names = array(
+            0 => 'یکشنبه',
+            1 => 'دوشنبه',
+            2 => 'سه شنبه',
+            3 => 'چهارشنبه',
+            4 => 'پنجشنبه',
+            5 => 'جمعه',
+            6 => 'شنبه',
+        );
+
+        $start_timestamp = strtotime( '-6 days', strtotime( $today_date ) );
+        for ( $i = 0; $i < 7; $i++ ) {
+            $ts = strtotime( "+{$i} days", $start_timestamp );
+            $d_str = date( 'Y-m-d', $ts );
+            $w = (int) date( 'w', $ts );
+            $days_map[ $d_str ] = array(
+                'date'           => $d_str,
+                'day_name'       => $persian_day_names[ $w ] ?? '',
+                'short_date'     => date( 'm/d', $ts ),
+                'is_today'       => ( $d_str === $today_date ),
+                'success_amount' => 0.0,
+                'success_count'  => 0,
+                'total_count'    => 0,
+            );
+        }
+
+        $min_date = date( 'Y-m-d', $start_timestamp );
+        $trend_rows = $wpdb->get_results( $wpdb->prepare(
+            "SELECT 
+                DATE(created_at) as tx_date,
+                COUNT(CASE WHEN status = 'completed' THEN 1 END) as success_count,
+                COALESCE(SUM(CASE WHEN status = 'completed' THEN amount ELSE 0 END), 0) as success_amount,
+                COUNT(*) as total_count
+            FROM {$table}
+            WHERE DATE(created_at) >= %s
+            GROUP BY DATE(created_at)",
+            $min_date
+        ), ARRAY_A );
+
+        $chart_max_amount   = 0.0;
+        $week_total_amount  = 0.0;
+        $week_success_count = 0;
+        if ( ! empty( $trend_rows ) ) {
+            foreach ( $trend_rows as $row ) {
+                $d = $row['tx_date'];
+                if ( isset( $days_map[ $d ] ) ) {
+                    $amt   = (float) $row['success_amount'];
+                    $s_cnt = (int) $row['success_count'];
+                    $days_map[ $d ]['success_amount'] = $amt;
+                    $days_map[ $d ]['success_count']  = $s_cnt;
+                    $days_map[ $d ]['total_count']    = (int) $row['total_count'];
+                    $week_total_amount  += $amt;
+                    $week_success_count += $s_cnt;
+                    if ( $amt > $chart_max_amount ) {
+                        $chart_max_amount = $amt;
+                    }
+                }
+            }
+        }
+
+        // 5. Gateways breakdown & Online vs Card
+        $gateway_titles = array(
+            'zarinpal' => 'زرین پال',
+            'zibal'    => 'زیبال',
+            'payping'  => 'پی پینگ',
+            'card'     => 'کارت به کارت',
+        );
+
+        $active_sub_gateways = class_exists( 'Paymentio' ) ? Paymentio::instance()->get_active_sub_gateways() : array();
+        $card_settings       = get_option( 'woocommerce_paymentio_card_settings', array() );
+        $card_enabled        = isset( $card_settings['enabled'] ) && 'yes' === $card_settings['enabled'];
+
+        $gw_stats_rows = $wpdb->get_results(
+            "SELECT 
+                gateway,
+                COUNT(CASE WHEN status = 'completed' THEN 1 END) as success_count,
+                COALESCE(SUM(CASE WHEN status = 'completed' THEN amount ELSE 0 END), 0) as success_amount,
+                COUNT(*) as total_count
+            FROM {$table}
+            GROUP BY gateway",
+            ARRAY_A
+        );
+
+        $gw_stats_indexed = array();
+        if ( ! empty( $gw_stats_rows ) ) {
+            foreach ( $gw_stats_rows as $gw_row ) {
+                $gw_stats_indexed[ $gw_row['gateway'] ] = $gw_row;
+            }
+        }
+
+        $gateways_breakdown = array();
+        $total_success_all_gateways = 0;
+        $online_count  = 0;
+        $online_amount = 0.0;
+        $card_count    = 0;
+        $card_amount   = 0.0;
+
+        foreach ( $gateway_titles as $gw_key => $gw_name ) {
+            $is_active = false;
+            if ( 'card' === $gw_key ) {
+                $is_active = $card_enabled;
+            } else {
+                $is_active = isset( $active_sub_gateways[ $gw_key ] );
+            }
+
+            $cnt = isset( $gw_stats_indexed[ $gw_key ] ) ? (int) $gw_stats_indexed[ $gw_key ]['success_count'] : 0;
+            $amt = isset( $gw_stats_indexed[ $gw_key ] ) ? (float) $gw_stats_indexed[ $gw_key ]['success_amount'] : 0;
+            $tot = isset( $gw_stats_indexed[ $gw_key ] ) ? (int) $gw_stats_indexed[ $gw_key ]['total_count'] : 0;
+
+            $total_success_all_gateways += $cnt;
+
+            if ( 'card' === $gw_key ) {
+                $card_count  += $tot;
+                $card_amount += $amt;
+            } else {
+                $online_count  += $tot;
+                $online_amount += $amt;
+            }
+
+            $gateways_breakdown[ $gw_key ] = array(
+                'key'            => $gw_key,
+                'title'          => $gw_name,
+                'is_active'      => $is_active,
+                'success_count'  => $cnt,
+                'total_count'    => $tot,
+                'success_amount' => $amt,
+                'share_percent'  => 0,
+            );
+        }
+
+        if ( $total_success_all_gateways > 0 ) {
+            foreach ( $gateways_breakdown as $gw_key => &$gw_item ) {
+                $gw_item['share_percent'] = round( ( $gw_item['success_count'] / $total_success_all_gateways ) * 100, 1 );
+            }
+            unset( $gw_item );
+        }
+
+        $all_channels_count = $online_count + $card_count;
+        $online_pct = ( $all_channels_count > 0 ) ? round( ( $online_count / $all_channels_count ) * 100 ) : 50;
+        $card_pct   = 100 - $online_pct;
+
+        $online_vs_card = array(
+            'online_count'  => $online_count,
+            'online_amount' => $online_amount,
+            'card_count'    => $card_count,
+            'card_amount'   => $card_amount,
+            'online_pct'    => $online_pct,
+            'card_pct'      => $card_pct,
+        );
+
+        // 6. Recent transactions (last 4)
+        $recent_tx = self::get_transactions( array( 'limit' => 4 ) );
+
+        return array(
+            'today'               => $today,
+            'all_time'            => $all_time,
+            'pending_receipts'    => $pending_receipts,
+            'receipts_stats'      => $receipts_stats,
+            'chart_7_days'        => array_values( $days_map ),
+            'chart_max_amount'    => $chart_max_amount,
+            'week_total_amount'   => $week_total_amount,
+            'week_success_count'  => $week_success_count,
+            'gateways_breakdown'  => $gateways_breakdown,
+            'online_vs_card'      => $online_vs_card,
+            'recent_transactions' => $recent_tx,
+        );
+    }
 }

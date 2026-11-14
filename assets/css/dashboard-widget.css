@@ -1,0 +1,676 @@
+/**
+ * Paymentio WordPress Dashboard Widget Styles
+ * Sleek, High-Utility Fintech Aesthetics
+ * Fully Scoped & Responsive
+ *
+ * @package Paymentio
+ * @author Arian Chaghazardi
+ * @developer HectorTM
+ */
+
+#paymentio_dashboard_overview .inside {
+    margin: 0;
+    padding: 0;
+}
+
+.paymentio-dw-widget {
+    font-family: 'Vazirmatn', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    color: #1e293b;
+    background: #ffffff;
+    box-sizing: border-box;
+    padding: 16px;
+    line-height: 1.5;
+    direction: rtl;
+    text-align: right;
+}
+
+.paymentio-dw-widget *,
+.paymentio-dw-widget *::before,
+.paymentio-dw-widget *::after {
+    box-sizing: border-box;
+}
+
+/* Header & Filter Controls */
+.paymentio-dw-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid #f1f5f9;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+}
+
+.paymentio-dw-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.paymentio-dw-icon-badge {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 10px rgba(2, 132, 199, 0.25);
+}
+
+.paymentio-dw-title-wrap h4 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: #0f172a;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.paymentio-dw-status-pill {
+    font-size: 11px;
+    font-weight: 500;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #ecfdf5;
+    color: #059669;
+    border: 1px solid #a7f3d0;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.paymentio-dw-pulse-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #10b981;
+    display: inline-block;
+}
+
+.paymentio-dw-filter-tabs {
+    display: inline-flex;
+    background: #f1f5f9;
+    padding: 3px;
+    border-radius: 8px;
+    gap: 2px;
+}
+
+.paymentio-dw-tab-btn {
+    border: none;
+    background: transparent;
+    padding: 4px 12px;
+    font-size: 12px;
+    font-family: inherit;
+    font-weight: 500;
+    color: #64748b;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.paymentio-dw-tab-btn:hover {
+    color: #0f172a;
+}
+
+.paymentio-dw-tab-btn.active {
+    background: #ffffff;
+    color: #0284c7;
+    font-weight: 700;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+/* Alert Banner */
+.paymentio-dw-alert {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    margin-bottom: 14px;
+    font-size: 13px;
+    flex-wrap: wrap;
+}
+
+.paymentio-dw-alert-warning {
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    color: #92400e;
+}
+
+.paymentio-dw-alert-content {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.paymentio-dw-alert-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    font-size: 11px;
+    font-weight: 600;
+    font-family: inherit;
+    border-radius: 6px;
+    text-decoration: none;
+    background: #d97706;
+    color: #ffffff !important;
+    transition: background 0.15s ease;
+}
+
+.paymentio-dw-alert-btn:hover {
+    background: #b45309;
+}
+
+/* Primary KPI Stats Grid */
+.paymentio-dw-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+@media (min-width: 900px) {
+    .paymentio-dw-stats-grid {
+        grid-template-columns: repeat(4, 1fr);
+    }
+}
+
+.paymentio-dw-card {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 6px;
+    transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.paymentio-dw-card:hover {
+    border-color: #cbd5e1;
+    transform: translateY(-1px);
+}
+
+.paymentio-dw-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.paymentio-dw-card-label {
+    font-size: 12px;
+    font-weight: 500;
+    color: #64748b;
+}
+
+.paymentio-dw-card-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.paymentio-dw-card-icon.emerald {
+    background: #ecfdf5;
+    color: #059669;
+}
+
+.paymentio-dw-card-icon.blue {
+    background: #e0f2fe;
+    color: #0284c7;
+}
+
+.paymentio-dw-card-icon.rose {
+    background: #ffe4e6;
+    color: #e11d48;
+}
+
+.paymentio-dw-card-icon.amber {
+    background: #fef3c7;
+    color: #d97706;
+}
+
+.paymentio-dw-card-value {
+    font-size: 18px;
+    font-weight: 800;
+    color: #0f172a;
+    line-height: 1.2;
+    margin-top: 2px;
+}
+
+.paymentio-dw-card-value small {
+    font-size: 12px;
+    font-weight: 500;
+    color: #64748b;
+    margin-right: 4px;
+}
+
+.paymentio-dw-card-sub {
+    font-size: 11px;
+    color: #64748b;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+}
+
+.paymentio-dw-rate-pill {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: #dcfce7;
+    color: #15803d;
+}
+
+/* 7-Day Trend Chart Section */
+.paymentio-dw-chart-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 14px;
+}
+
+.paymentio-dw-chart-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.paymentio-dw-chart-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: #334155;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.paymentio-dw-chart-meta {
+    font-size: 11px;
+    color: #64748b;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.paymentio-dw-chart-meta strong {
+    color: #0f172a;
+}
+
+.paymentio-dw-chart-svg-wrap {
+    width: 100%;
+    position: relative;
+    overflow: visible;
+}
+
+.paymentio-dw-chart-svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    overflow: visible;
+}
+
+.paymentio-dw-chart-bar-group {
+    cursor: pointer;
+}
+
+.paymentio-dw-chart-bar-group:hover .paymentio-dw-bar-fill {
+    filter: brightness(1.12);
+}
+
+.paymentio-dw-bar-track {
+    fill: #e2e8f0;
+}
+
+.paymentio-dw-bar-fill {
+    transition: height 0.3s cubic-bezier(0.4, 0, 0.2, 1), y 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.paymentio-dw-chart-label {
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 500;
+    fill: #64748b;
+    text-anchor: middle;
+}
+
+.paymentio-dw-chart-label-date {
+    font-family: inherit;
+    font-size: 9px;
+    fill: #94a3b8;
+    text-anchor: middle;
+}
+
+.paymentio-dw-chart-label-today {
+    fill: #0284c7;
+    font-weight: 700;
+}
+
+/* Tooltip on SVG bar hover */
+.paymentio-dw-tooltip {
+    position: absolute;
+    bottom: 100%;
+    transform: translateX(-50%);
+    background: #0f172a;
+    color: #ffffff;
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 11px;
+    line-height: 1.3;
+    pointer-events: none;
+    white-space: nowrap;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    z-index: 20;
+    display: none;
+}
+
+.paymentio-dw-tooltip::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    border-width: 4px;
+    border-style: solid;
+    border-color: #0f172a transparent transparent transparent;
+}
+
+/* Channel & Gateways Distribution */
+.paymentio-dw-section {
+    margin-bottom: 14px;
+}
+
+.paymentio-dw-section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+}
+
+.paymentio-dw-section-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: #334155;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.paymentio-dw-progress-wrap {
+    height: 8px;
+    background: #e2e8f0;
+    border-radius: 999px;
+    overflow: hidden;
+    display: flex;
+    margin-bottom: 8px;
+}
+
+.paymentio-dw-progress-online {
+    background: linear-gradient(90deg, #0284c7, #38bdf8);
+    height: 100%;
+    transition: width 0.3s ease;
+}
+
+.paymentio-dw-progress-card {
+    background: linear-gradient(90deg, #818cf8, #6366f1);
+    height: 100%;
+    transition: width 0.3s ease;
+}
+
+.paymentio-dw-ratio-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: #64748b;
+    margin-bottom: 10px;
+}
+
+.paymentio-dw-ratio-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.paymentio-dw-ratio-dot-online {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #0284c7;
+}
+
+.paymentio-dw-ratio-dot-card {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #6366f1;
+}
+
+/* Gateways Chips Grid */
+.paymentio-dw-gw-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+}
+
+@media (min-width: 900px) {
+    .paymentio-dw-gw-grid {
+        grid-template-columns: repeat(4, 1fr);
+    }
+}
+
+.paymentio-dw-gw-chip {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+}
+
+.paymentio-dw-gw-name {
+    font-weight: 600;
+    color: #1e293b;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.paymentio-dw-gw-status {
+    font-size: 10px;
+    font-weight: 500;
+    padding: 1px 6px;
+    border-radius: 4px;
+}
+
+.paymentio-dw-gw-status.active {
+    background: #ecfdf5;
+    color: #059669;
+}
+
+.paymentio-dw-gw-status.inactive {
+    background: #f1f5f9;
+    color: #94a3b8;
+}
+
+/* Recent Transactions Mini List */
+.paymentio-dw-tx-list {
+    margin-bottom: 14px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.paymentio-dw-tx-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 12px;
+    border-bottom: 1px solid #f1f5f9;
+    font-size: 12px;
+    gap: 8px;
+    transition: background 0.15s ease;
+}
+
+.paymentio-dw-tx-row:last-child {
+    border-bottom: none;
+}
+
+.paymentio-dw-tx-row:hover {
+    background: #f8fafc;
+}
+
+.paymentio-dw-tx-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.paymentio-dw-tx-order {
+    font-weight: 700;
+    color: #0284c7;
+    text-decoration: none;
+}
+
+.paymentio-dw-tx-order:hover {
+    text-decoration: underline;
+}
+
+.paymentio-dw-tx-gw {
+    font-size: 10px;
+    font-weight: 500;
+    color: #64748b;
+    background: #f1f5f9;
+    padding: 2px 6px;
+    border-radius: 4px;
+}
+
+.paymentio-dw-tx-customer {
+    color: #475569;
+    font-size: 11px;
+}
+
+.paymentio-dw-tx-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-align: left;
+}
+
+.paymentio-dw-tx-amount {
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.paymentio-dw-badge {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 999px;
+    display: inline-block;
+}
+
+.paymentio-dw-badge-completed {
+    background: #ecfdf5;
+    color: #059669;
+}
+
+.paymentio-dw-badge-pending {
+    background: #fffbeb;
+    color: #d97706;
+}
+
+.paymentio-dw-badge-failed {
+    background: #ffe4e6;
+    color: #e11d48;
+}
+
+.paymentio-dw-tx-time {
+    font-size: 10px;
+    color: #94a3b8;
+}
+
+.paymentio-dw-tx-empty {
+    padding: 18px;
+    text-align: center;
+    color: #94a3b8;
+    font-size: 12px;
+}
+
+/* Quick Action Shortcuts Footer */
+.paymentio-dw-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px solid #f1f5f9;
+    flex-wrap: wrap;
+}
+
+.paymentio-dw-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.paymentio-dw-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 10px;
+    font-size: 11px;
+    font-family: inherit;
+    font-weight: 600;
+    border-radius: 6px;
+    text-decoration: none;
+    transition: all 0.15s ease;
+    border: 1px solid transparent;
+}
+
+.paymentio-dw-btn-outline {
+    background: #ffffff;
+    border-color: #e2e8f0;
+    color: #334155 !important;
+}
+
+.paymentio-dw-btn-outline:hover {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+    color: #0f172a !important;
+}
+
+.paymentio-dw-btn-primary {
+    background: #0284c7;
+    color: #ffffff !important;
+}
+
+.paymentio-dw-btn-primary:hover {
+    background: #0369a1;
+}
+
+.paymentio-dw-btn-badge {
+    background: #dc2626;
+    color: #ffffff;
+    font-size: 9px;
+    padding: 1px 5px;
+    border-radius: 999px;
+    margin-right: 2px;
+}
