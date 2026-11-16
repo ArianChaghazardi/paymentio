@@ -119,13 +119,20 @@ class Paymentio_Gateway_Unified extends WC_Payment_Gateway {
         $active_gateways = Paymentio::instance()->get_active_sub_gateways();
 
         if ( empty( $active_gateways ) ) {
-            echo '<p style="color:#ef4444;">هیچ درگاهی در پیمنتیو فعال نشده است. لطفاً با مدیر سایت تماس بگیرید.</p>';
+            echo '<p style="color:#ef4444;">هیچ درگاهی در پیمنتیو فعال نشده است. لطفا با مدیر سایت تماس بگیرید.</p>';
             return;
         }
 
+        $selected_slug = '';
+        if ( function_exists( 'WC' ) && WC()->session ) {
+            $selected_slug = WC()->session->get( 'paymentio_selected_subgateway' );
+        }
+        if ( empty( $selected_slug ) || ! isset( $active_gateways[ $selected_slug ] ) ) {
+            $selected_slug = isset( $active_gateways[ $default_gateway ] ) ? $default_gateway : array_key_first( $active_gateways );
+        }
+
         if ( ! $allow_choice ) {
-            $primary = reset( $active_gateways );
-            echo '<input type="hidden" name="paymentio_selected_subgateway" value="' . esc_attr( $primary->gateway_slug ) . '" />';
+            echo '<input type="hidden" name="paymentio_selected_subgateway" value="' . esc_attr( $selected_slug ) . '" />';
             return;
         }
 
@@ -133,9 +140,8 @@ class Paymentio_Gateway_Unified extends WC_Payment_Gateway {
         echo '<div class="paymentio-selector-title">درگاه پرداخت مورد نظر خود را انتخاب کنید:</div>';
         echo '<div class="paymentio-badges-wrapper">';
 
-        $is_first = true;
         foreach ( $active_gateways as $slug => $gateway_obj ) {
-            $is_checked = ( $slug === $default_gateway ) || ( $is_first && ! isset( $active_gateways[ $default_gateway ] ) );
+            $is_checked   = ( $slug === $selected_slug );
             $checked_attr = $is_checked ? 'checked="checked"' : '';
             $active_class = $is_checked ? ' active' : '';
 
@@ -146,8 +152,6 @@ class Paymentio_Gateway_Unified extends WC_Payment_Gateway {
             }
             echo '<span class="paymentio-badge-name">' . esc_html( $gateway_obj->title ) . '</span>';
             echo '</label>';
-
-            $is_first = false;
         }
 
         echo '</div>';
@@ -161,7 +165,12 @@ class Paymentio_Gateway_Unified extends WC_Payment_Gateway {
      * @return array
      */
     public function process_payment( $order_id ) {
-        $selected_slug   = isset( $_POST['paymentio_selected_subgateway'] ) ? sanitize_text_field( wp_unslash( $_POST['paymentio_selected_subgateway'] ) ) : '';
+        $selected_slug = isset( $_POST['paymentio_selected_subgateway'] ) ? sanitize_text_field( wp_unslash( $_POST['paymentio_selected_subgateway'] ) ) : '';
+
+        if ( empty( $selected_slug ) && function_exists( 'WC' ) && WC()->session ) {
+            $selected_slug = WC()->session->get( 'paymentio_selected_subgateway' );
+        }
+
         $active_gateways = Paymentio::instance()->get_active_sub_gateways();
 
         if ( empty( $selected_slug ) || ! isset( $active_gateways[ $selected_slug ] ) ) {
@@ -186,11 +195,12 @@ class Paymentio_Gateway_Unified extends WC_Payment_Gateway {
         $result = $chosen_gateway->send_to_provider( wc_get_order( $order_id ) );
 
         if ( is_wp_error( $result ) ) {
-            $error_message = $result->get_error_message();
+            $error_message  = $result->get_error_message();
+            $allow_choice   = 'yes' === $this->get_option( 'allow_user_choice', 'yes' );
+            $smart_failover = ( 'yes' === $this->get_option( 'smart_failover', 'no' ) );
 
-            // Smart failover: only if explicitly enabled in settings
-            $smart_failover = ( 'yes' === $this->get_option( 'smart_failover', 'no' ) ) || ( 'yes' === get_option( 'paymentio_auto_failover', 'no' ) );
-            if ( $smart_failover ) {
+            // Smart failover: only when customer choice is disabled (automatic system routing)
+            if ( ! $allow_choice && $smart_failover ) {
                 foreach ( $active_gateways as $slug => $sub_gw ) {
                     if ( $slug === $selected_slug ) {
                         continue;
@@ -199,7 +209,7 @@ class Paymentio_Gateway_Unified extends WC_Payment_Gateway {
                     if ( ! is_wp_error( $failover_res ) ) {
                         $order = wc_get_order( $order_id );
                         if ( $order ) {
-                            $order->add_order_note( "اتصال به درگاه انتخابی ({$selected_slug}) با خطا مواجه شد. سفارش به صورت خودکار به درگاه {$slug} منتقل گردید." );
+                            $order->add_order_note( "اتصال به درگاه ({$selected_slug}) با خطا مواجه شد. سفارش به صورت خودکار به درگاه هوشمند {$slug} منتقل گردید." );
                         }
                         return array(
                             'result'   => 'success',
@@ -209,7 +219,7 @@ class Paymentio_Gateway_Unified extends WC_Payment_Gateway {
                 }
             }
 
-            wc_add_notice( $error_message, 'error' );
+            wc_add_notice( 'خطا در اتصال به درگاه پرداخت (' . esc_html( $chosen_gateway->title ) . '): ' . $error_message, 'error' );
             return array( 'result' => 'fail' );
         }
 

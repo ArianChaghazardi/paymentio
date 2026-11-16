@@ -92,6 +92,12 @@ class Paymentio {
         add_action( 'template_redirect', array( $this, 'maybe_render_gateway_redirect' ), 5 );
         add_action( 'template_redirect', array( $this, 'maybe_render_card_payment_page' ), 5 );
 
+        // Persist selected subgateway during checkout AJAX fragments
+        add_action( 'woocommerce_checkout_update_order_review', array( $this, 'save_selected_subgateway_to_session' ) );
+
+        // Prevent guest checkout block when existing customer email is entered
+        add_filter( 'woocommerce_checkout_posted_data', array( $this, 'filter_guest_checkout_account_creation' ) );
+
         // Add action links to plugin list
         // add_filter( 'plugin_action_links_' . plugin_basename( PAYMENTIO_FILE ), array( $this, 'plugin_action_links' ) );
     }
@@ -568,5 +574,32 @@ class Paymentio {
      */
     public function format_persian_price( $return, $price, $args, $unformatted_price ) {
         return Paymentio_Helper::to_persian_digits( $return );
+    }
+
+    /**
+     * Persist selected subgateway during checkout AJAX review updates
+     *
+     * @param string $post_data
+     */
+    public function save_selected_subgateway_to_session( $post_data ) {
+        parse_str( $post_data, $params );
+        if ( ! empty( $params['paymentio_selected_subgateway'] ) && function_exists( 'WC' ) && WC()->session ) {
+            WC()->session->set( 'paymentio_selected_subgateway', sanitize_text_field( $params['paymentio_selected_subgateway'] ) );
+        }
+    }
+
+    /**
+     * Avoid account registration block on guest checkout if email exists
+     *
+     * @param array $data
+     * @return array
+     */
+    public function filter_guest_checkout_account_creation( $data ) {
+        if ( ! is_user_logged_in() && ! empty( $data['billing_email'] ) ) {
+            if ( email_exists( $data['billing_email'] ) ) {
+                $data['createaccount'] = 0;
+            }
+        }
+        return $data;
     }
 }
