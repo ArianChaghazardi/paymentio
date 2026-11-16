@@ -5,9 +5,44 @@
  * @author Arian Chaghazardi
  */
 
-jQuery(document).ready(function ($) {
+(function ($) {
     'use strict';
 
+    /**
+     * Unblock stuck checkout when navigating back (bfcache / history traversal)
+     */
+    function unblockStuckCheckout() {
+        var $form = $('form.checkout, form#order_review, .woocommerce-checkout');
+        if ($form.length) {
+            $form.removeClass('processing');
+            $form.removeData('blockUI.isBlocked');
+            if (typeof $form.unblock === 'function') {
+                $form.unblock();
+            }
+        }
+
+        // Remove leftover blockUI overlays
+        $('.blockUI, .blockOverlay, .blockMsg, .blockElement').remove();
+
+        // Re-enable place order button
+        $('#place_order, .woocommerce-checkout button[type="submit"]')
+            .prop('disabled', false)
+            .removeClass('disabled')
+            .css({
+                'pointer-events': '',
+                'opacity': ''
+            });
+
+        // Restore selected subgateway badge state
+        restoreSelectedSubgateway();
+
+        // Let WooCommerce re-sync fragments and nonces
+        $(document.body).trigger('update_checkout');
+    }
+
+    /**
+     * Set active badge card and sync radio input
+     */
     function setActiveBadge($card) {
         if (!$card || !$card.length) {
             return;
@@ -27,6 +62,9 @@ jQuery(document).ready(function ($) {
         }
     }
 
+    /**
+     * Restore selected subgateway from sessionStorage or default checked radio
+     */
     function restoreSelectedSubgateway() {
         var saved = sessionStorage.getItem('paymentio_selected_subgateway');
         var $target = null;
@@ -46,21 +84,70 @@ jQuery(document).ready(function ($) {
         }
     }
 
-    $(document).on('click', '.paymentio-badge-card', function (e) {
-        var $card = $(this);
-        setActiveBadge($card);
-        var $radio = $card.find('input[type="radio"]');
-        $radio.trigger('change');
+    // 1. Listen for browser back/forward cache navigation (bfcache)
+    window.addEventListener('pageshow', function (event) {
+        if (event.persisted) {
+            unblockStuckCheckout();
+        } else {
+            setTimeout(function () {
+                if (window.jQuery && window.jQuery.active === 0) {
+                    var $ = window.jQuery;
+                    if ($('form.checkout').hasClass('processing') || $('.blockUI').length > 0) {
+                        unblockStuckCheckout();
+                    }
+                }
+            }, 150);
+        }
     });
 
-    $(document).on('change', '.paymentio-badge-card input[type="radio"]', function () {
-        var $card = $(this).closest('.paymentio-badge-card');
-        setActiveBadge($card);
+    // 2. Listen for tab focus or visibility change
+    document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') {
+            setTimeout(function () {
+                if (window.jQuery && window.jQuery.active === 0) {
+                    var $ = window.jQuery;
+                    if ($('form.checkout').hasClass('processing') || $('.blockUI').length > 0) {
+                        unblockStuckCheckout();
+                    }
+                }
+            }, 200);
+        }
     });
 
-    $(document.body).on('updated_checkout', function () {
+    // 3. Document ready handlers
+    $(document).ready(function () {
         restoreSelectedSubgateway();
+
+        // Safety watchdog: if user clicks place_order and no AJAX is active after 9s
+        $(document).on('click', '#place_order', function () {
+            window._paymentio_checkout_clicked = Date.now();
+            setTimeout(function () {
+                if (window._paymentio_checkout_clicked && (Date.now() - window._paymentio_checkout_clicked >= 9000)) {
+                    if (window.jQuery && window.jQuery.active === 0) {
+                        var $ = window.jQuery;
+                        if ($('form.checkout').hasClass('processing') || $('.blockUI').length > 0) {
+                            unblockStuckCheckout();
+                        }
+                    }
+                }
+            }, 10000);
+        });
+
+        $(document).on('click', '.paymentio-badge-card', function (e) {
+            var $card = $(this);
+            setActiveBadge($card);
+            var $radio = $card.find('input[type="radio"]');
+            $radio.trigger('change');
+        });
+
+        $(document).on('change', '.paymentio-badge-card input[type="radio"]', function () {
+            var $card = $(this).closest('.paymentio-badge-card');
+            setActiveBadge($card);
+        });
+
+        $(document.body).on('updated_checkout checkout_error', function () {
+            restoreSelectedSubgateway();
+        });
     });
 
-    restoreSelectedSubgateway();
-});
+})(jQuery);
