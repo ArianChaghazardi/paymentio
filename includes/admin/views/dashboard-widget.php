@@ -315,7 +315,10 @@ foreach ( $gateways_breakdown as $gw ) {
                     if ( 'completed' === $tx->status ) {
                         $status_class = 'paymentio-dw-badge-completed';
                         $status_label = 'موفق';
-                    } elseif ( in_array( $tx->status, array( 'failed', 'cancelled' ), true ) ) {
+                    } elseif ( 'cancelled' === $tx->status ) {
+                        $status_class = 'paymentio-dw-badge-failed';
+                        $status_label = 'لغو شده';
+                    } elseif ( 'failed' === $tx->status ) {
                         $status_class = 'paymentio-dw-badge-failed';
                         $status_label = 'ناموفق';
                     }

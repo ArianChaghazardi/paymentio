@@ -13,6 +13,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Paymentio_DB {
 
     /**
+     * Suppress recursive order status sync during internal payment handlers
+     *
+     * @var bool
+     */
+    public static $suppress_order_sync = false;
+
+    /**
      * Get table name with WordPress prefix
      *
      * @return string
@@ -143,26 +150,362 @@ class Paymentio_DB {
     }
 
     /**
-     * Update an existing transaction record by ID or transaction_id
+     * Update an existing transaction record by primary key ID
      *
-     * @param int|string $identifier ID (int) or transaction_id (string)
+     * @param int $id
      * @param array $data
      * @return bool
      */
-    public static function update( $identifier, $data ) {
+    public static function update_by_id( $id, $data ) {
         global $wpdb;
 
-        $data['updated_at'] = current_time( 'mysql' );
-
-        if ( is_numeric( $identifier ) ) {
-            $where = array( 'id' => absint( $identifier ) );
-        } else {
-            $where = array( 'transaction_id' => sanitize_text_field( $identifier ) );
+        $row_id = absint( $id );
+        if ( ! $row_id ) {
+            return false;
         }
 
-        $result = $wpdb->update( self::table_name(), $data, $where );
+        $data['updated_at'] = current_time( 'mysql' );
+        $result             = $wpdb->update( self::table_name(), $data, array( 'id' => $row_id ) );
 
         return false !== $result;
+    }
+
+    /**
+     * Update an existing transaction record
+     *
+     * @param int|string $identifier Row ID, transaction_id, or order_id depending on $by
+     * @param array      $data
+     * @param string     $by 'auto'|'id'|'transaction_id'|'order_id'
+     * @return bool
+     */
+    public static function update( $identifier, $data, $by = 'auto' ) {
+        global $wpdb;
+
+        if ( '' === (string) $identifier ) {
+            return false;
+        }
+
+        $table              = self::table_name();
+        $data['updated_at'] = current_time( 'mysql' );
+
+        if ( 'id' === $by ) {
+            $where = array( 'id' => absint( $identifier ) );
+        } elseif ( 'transaction_id' === $by ) {
+            $where = array( 'transaction_id' => sanitize_text_field( (string) $identifier ) );
+        } elseif ( 'order_id' === $by ) {
+            $where = array( 'order_id' => absint( $identifier ) );
+        } else {
+            // Auto mode: always check transaction_id match first so numeric gateway track IDs (e.g. Zibal) are matched accurately
+            $str_id = sanitize_text_field( (string) $identifier );
+            $tx_id  = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$table} WHERE transaction_id = %s ORDER BY id DESC LIMIT 1", $str_id ) );
+            if ( $tx_id ) {
+                $where = array( 'id' => absint( $tx_id ) );
+            } elseif ( is_numeric( $identifier ) ) {
+                $where = array( 'id' => absint( $identifier ) );
+            } else {
+                $where = array( 'transaction_id' => $str_id );
+            }
+        }
+
+        $result = $wpdb->update( $table, $data, $where );
+
+        return false !== $result;
+    }
+
+    /**
+     * Mark gateway callback result cleanly and close any superseded pending attempts
+     *
+     * @param int    $order_id
+     * @param string $gateway_slug
+     * @param string $transaction_id
+     * @param array  $data
+     * @return bool
+     */
+    public static function mark_payment_result( $order_id, $gateway_slug, $transaction_id, $data ) {
+        global $wpdb;
+
+        $table          = self::table_name();
+        $order_id       = absint( $order_id );
+        $gateway_slug   = sanitize_text_field( (string) $gateway_slug );
+        $transaction_id = sanitize_text_field( (string) $transaction_id );
+        $target_id      = 0;
+
+        // 1. Exact transaction_id lookup (scoped by order_id when known)
+        if ( '' !== $transaction_id ) {
+            if ( $order_id > 0 ) {
+                $target_id = (int) $wpdb->get_var( $wpdb->prepare(
+                    "SELECT id FROM {$table} WHERE transaction_id = %s AND order_id = %d ORDER BY id DESC LIMIT 1",
+                    $transaction_id,
+                    $order_id
+                ) );
+            }
+            if ( ! $target_id && 0 === $order_id ) {
+                $target_id = (int) $wpdb->get_var( $wpdb->prepare(
+                    "SELECT id FROM {$table} WHERE transaction_id = %s ORDER BY id DESC LIMIT 1",
+                    $transaction_id
+                ) );
+            }
+        }
+
+        // 2. Fallback to latest matching row for order_id + gateway
+        if ( ! $target_id && $order_id > 0 ) {
+            if ( '' !== $gateway_slug ) {
+                $target_id = (int) $wpdb->get_var( $wpdb->prepare(
+                    "SELECT id FROM {$table} WHERE order_id = %d AND gateway = %s AND status = 'pending' ORDER BY id DESC LIMIT 1",
+                    $order_id,
+                    $gateway_slug
+                ) );
+                if ( ! $target_id ) {
+                    $target_id = (int) $wpdb->get_var( $wpdb->prepare(
+                        "SELECT id FROM {$table} WHERE order_id = %d AND gateway = %s ORDER BY id DESC LIMIT 1",
+                        $order_id,
+                        $gateway_slug
+                    ) );
+                }
+            }
+
+            if ( ! $target_id ) {
+                $target_id = (int) $wpdb->get_var( $wpdb->prepare(
+                    "SELECT id FROM {$table} WHERE order_id = %d AND status = 'pending' ORDER BY id DESC LIMIT 1",
+                    $order_id
+                ) );
+            }
+        }
+
+        $updated = false;
+
+        if ( $target_id > 0 ) {
+            if ( '' !== $transaction_id && empty( $data['transaction_id'] ) ) {
+                $existing_tx_id = $wpdb->get_var( $wpdb->prepare( "SELECT transaction_id FROM {$table} WHERE id = %d", $target_id ) );
+                if ( empty( $existing_tx_id ) ) {
+                    $data['transaction_id'] = $transaction_id;
+                }
+            }
+            $updated = self::update_by_id( $target_id, $data );
+        } elseif ( $order_id > 0 && function_exists( 'wc_get_order' ) ) {
+            // Edge case: create missing log row if callback returned without an initial row
+            $order = wc_get_order( $order_id );
+            if ( $order ) {
+                $currency    = strtoupper( trim( $order->get_currency() ) );
+                $db_amount   = ( 'IRR' === $currency )
+                    ? Paymentio_Helper::to_rial( $order->get_total(), $currency )
+                    : Paymentio_Helper::to_toman( $order->get_total(), $currency );
+                $db_currency = ( 'IRR' === $currency ) ? 'IRR' : 'IRT';
+
+                $gateway_titles = array(
+                    'zarinpal' => 'زرین پال',
+                    'zibal'    => 'زیبال',
+                    'payping'  => 'پی پینگ',
+                    'card'     => 'کارت به کارت',
+                );
+
+                $insert_data = wp_parse_args( $data, array(
+                    'order_id'        => $order_id,
+                    'gateway'         => $gateway_slug,
+                    'gateway_title'   => $gateway_titles[ $gateway_slug ] ?? $order->get_payment_method_title(),
+                    'transaction_id'  => $transaction_id,
+                    'amount'          => $db_amount,
+                    'currency'        => $db_currency,
+                    'customer_name'   => trim( $order->get_billing_first_name() . ' ' . $order->get_billing_last_name() ),
+                    'customer_mobile' => $order->get_billing_phone(),
+                    'customer_email'  => $order->get_billing_email(),
+                    'customer_ip'     => Paymentio_Helper::get_client_ip(),
+                ) );
+                $new_id  = self::insert( $insert_data );
+                $updated = false !== $new_id;
+                if ( $new_id ) {
+                    $target_id = (int) $new_id;
+                }
+            }
+        }
+
+        // If payment succeeded, close any older pending attempts for the same order
+        if ( $updated && $order_id > 0 && isset( $data['status'] ) && 'completed' === $data['status'] ) {
+            $wpdb->query( $wpdb->prepare(
+                "UPDATE {$table} SET status = 'cancelled', message = %s, updated_at = %s WHERE order_id = %d AND status = 'pending' AND id != %d",
+                'بسته شده (پرداخت سفارش از طریق تراکنش دیگری تکمیل شد)',
+                current_time( 'mysql' ),
+                $order_id,
+                $target_id
+            ) );
+        }
+
+        return $updated;
+    }
+
+    /**
+     * Synchronize pending transactions when WooCommerce order status changes externally
+     *
+     * @param int    $order_id
+     * @param string $wc_status
+     */
+    public static function sync_pending_by_order_status( $order_id, $wc_status ) {
+        global $wpdb;
+
+        if ( self::$suppress_order_sync ) {
+            return;
+        }
+
+        $order_id = absint( $order_id );
+        if ( ! $order_id ) {
+            return;
+        }
+
+        $table       = self::table_name();
+        $has_pending = (int) $wpdb->get_var( $wpdb->prepare(
+            "SELECT COUNT(*) FROM {$table} WHERE order_id = %d AND status = 'pending'",
+            $order_id
+        ) );
+
+        if ( $has_pending < 1 ) {
+            return;
+        }
+
+        $now = current_time( 'mysql' );
+
+        if ( in_array( $wc_status, array( 'cancelled', 'trash' ), true ) ) {
+            $wpdb->query( $wpdb->prepare(
+                "UPDATE {$table} SET status = 'cancelled', message = %s, updated_at = %s WHERE order_id = %d AND status = 'pending'",
+                'سفارش در ووکامرس لغو یا حذف شد.',
+                $now,
+                $order_id
+            ) );
+        } elseif ( 'failed' === $wc_status ) {
+            $wpdb->query( $wpdb->prepare(
+                "UPDATE {$table} SET status = 'failed', message = %s, updated_at = %s WHERE order_id = %d AND status = 'pending'",
+                'وضعیت سفارش در ووکامرس ناموفق ثبت شد.',
+                $now,
+                $order_id
+            ) );
+        } elseif ( in_array( $wc_status, array( 'processing', 'completed' ), true ) && function_exists( 'wc_get_order' ) ) {
+            $order = wc_get_order( $order_id );
+            if ( ! $order ) {
+                return;
+            }
+
+            // If another row for this order is already marked completed, only close remaining pending rows
+            $already_completed_id = (int) $wpdb->get_var( $wpdb->prepare(
+                "SELECT id FROM {$table} WHERE order_id = %d AND status = 'completed' ORDER BY id DESC LIMIT 1",
+                $order_id
+            ) );
+
+            if ( $already_completed_id > 0 ) {
+                $wpdb->query( $wpdb->prepare(
+                    "UPDATE {$table} SET status = 'cancelled', message = %s, updated_at = %s WHERE order_id = %d AND status = 'pending' AND id != %d",
+                    'بسته شده (پرداخت سفارش از طریق تراکنش دیگری تکمیل شد)',
+                    $now,
+                    $order_id,
+                    $already_completed_id
+                ) );
+                return;
+            }
+
+            $paid_gw      = (string) $order->get_meta( '_paymentio_gateway' );
+            $paid_ref     = (string) ( $order->get_meta( '_paymentio_reference_id' ) ?: $order->get_transaction_id() );
+            $paid_card    = (string) $order->get_meta( '_paymentio_card_number' );
+            $zibal_track  = (string) $order->get_meta( '_paymentio_zibal_track_id' );
+            $zpal_auth    = (string) $order->get_meta( '_paymentio_zarinpal_authority' );
+            $pp_code      = (string) $order->get_meta( '_paymentio_payping_code' );
+
+            $pending_rows = $wpdb->get_results( $wpdb->prepare(
+                "SELECT * FROM {$table} WHERE order_id = %d AND status = 'pending' ORDER BY id DESC",
+                $order_id
+            ) );
+
+            $matched_id = 0;
+            foreach ( $pending_rows as $row ) {
+                if ( ! empty( $row->transaction_id ) && in_array( $row->transaction_id, array( $zibal_track, $zpal_auth, $pp_code ), true ) ) {
+                    if ( empty( $paid_gw ) || $paid_gw === $row->gateway ) {
+                        $matched_id = (int) $row->id;
+                        break;
+                    }
+                }
+            }
+
+            if ( ! $matched_id && ! empty( $paid_gw ) ) {
+                foreach ( $pending_rows as $row ) {
+                    if ( $paid_gw === $row->gateway ) {
+                        $matched_id = (int) $row->id;
+                        break;
+                    }
+                }
+            }
+
+            // Fallback to most recent pending row when admin manually completes the order
+            if ( ! $matched_id && ! empty( $pending_rows ) ) {
+                $matched_id = (int) $pending_rows[0]->id;
+            }
+
+            if ( $matched_id > 0 ) {
+                $update_fields = array(
+                    'status'  => 'completed',
+                    'message' => 'تراکنش تایید شده با وضعیت سفارش ووکامرس همگام سازی شد.',
+                );
+                if ( '' !== $paid_ref ) {
+                    $update_fields['reference_id'] = $paid_ref;
+                }
+                if ( '' !== $paid_card ) {
+                    $update_fields['card_number'] = $paid_card;
+                }
+
+                self::update_by_id( $matched_id, $update_fields );
+
+                $wpdb->query( $wpdb->prepare(
+                    "UPDATE {$table} SET status = 'cancelled', message = %s, updated_at = %s WHERE order_id = %d AND status = 'pending' AND id != %d",
+                    'بسته شده (سفارش از طریق تراکنش دیگری تکمیل شد)',
+                    $now,
+                    $order_id,
+                    $matched_id
+                ) );
+            }
+        }
+    }
+
+    /**
+     * Reconcile historical pending transactions with current WooCommerce order statuses
+     * Runs once on plugin upgrade to fix any previously stuck records (e.g. Zibal numeric trackIds)
+     */
+    public static function reconcile_pending_transactions() {
+        global $wpdb;
+        $table = self::table_name();
+
+        if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) !== $table ) {
+            return;
+        }
+
+        if ( ! function_exists( 'wc_get_order' ) ) {
+            return;
+        }
+
+        $pending_order_ids = $wpdb->get_col( "SELECT DISTINCT order_id FROM {$table} WHERE status = 'pending'" );
+        if ( empty( $pending_order_ids ) ) {
+            return;
+        }
+
+        foreach ( $pending_order_ids as $oid ) {
+            $oid = absint( $oid );
+            if ( ! $oid ) {
+                continue;
+            }
+
+            $order = wc_get_order( $oid );
+            if ( ! $order ) {
+                $wpdb->query( $wpdb->prepare(
+                    "UPDATE {$table} SET status = 'cancelled', message = %s, updated_at = %s WHERE order_id = %d AND status = 'pending'",
+                    'سفارش متناظر در ووکامرس یافت نشد یا حذف شده است.',
+                    current_time( 'mysql' ),
+                    $oid
+                ) );
+                continue;
+            }
+
+            $status = $order->get_status();
+            if ( $order->is_paid() && ! in_array( $status, array( 'processing', 'completed' ), true ) ) {
+                $status = 'completed';
+            }
+
+            self::sync_pending_by_order_status( $oid, $status );
+        }
     }
 
     /**
@@ -534,29 +877,37 @@ class Paymentio_DB {
         $card_settings  = get_option( 'woocommerce_paymentio_card_settings', array() );
         $success_status = $card_settings['success_status'] ?? 'processing';
 
-        // Trigger payment_complete to deliver downloads and reduce stock
-        $order->payment_complete( $tracking_code );
+        self::$suppress_order_sync = true;
+        try {
+            // Trigger payment_complete to deliver downloads and reduce stock
+            $order->payment_complete( $tracking_code );
 
-        if ( ! empty( $success_status ) && 'processing' !== $success_status ) {
-            $order->update_status( $success_status, 'تغییر وضعیت توسط تایید پرداخت پیمنتیو' );
+            if ( ! empty( $success_status ) && 'processing' !== $success_status ) {
+                $order->update_status( $success_status, 'تغییر وضعیت توسط تایید پرداخت پیمنتیو' );
+            }
+
+            // Save order metadata
+            $order->update_meta_data( '_paymentio_receipt_status', 'approved' );
+            $order->update_meta_data( '_paymentio_receipt_approved_by', $admin_name );
+            $order->update_meta_data( '_paymentio_receipt_approved_at', current_time( 'mysql' ) );
+            $order->save();
+        } finally {
+            self::$suppress_order_sync = false;
         }
-
-        // Save order metadata
-        $order->update_meta_data( '_paymentio_receipt_status', 'approved' );
-        $order->update_meta_data( '_paymentio_receipt_approved_by', $admin_name );
-        $order->update_meta_data( '_paymentio_receipt_approved_at', current_time( 'mysql' ) );
-        $order->save();
 
         // 3. Update transaction record in paymentio_transactions
         $tx = self::get_by_order_id( $receipt->order_id );
-        if ( $tx ) {
-            self::update( $tx->id, array(
+        self::mark_payment_result(
+            $receipt->order_id,
+            'card',
+            $tx ? $tx->transaction_id : '',
+            array(
                 'status'       => 'completed',
                 'reference_id' => $tracking_code,
                 'card_number'  => $receipt->payer_card ?: $receipt->card_number,
                 'message'      => 'رسید کارت به کارت با موفقیت تایید شد.',
-            ) );
-        }
+            )
+        );
 
         return true;
     }
@@ -598,20 +949,25 @@ class Paymentio_DB {
             $admin_name,
             $reason_text
         );
-        $order->add_order_note( $note );
-        $order->update_status( 'on-hold', 'رسید پرداخت کارت به کارت تایید نشد: ' . $reason_text );
+        self::$suppress_order_sync = true;
+        try {
+            $order->add_order_note( $note );
+            $order->update_status( 'on-hold', 'رسید پرداخت کارت به کارت تایید نشد: ' . $reason_text );
 
-        // Save order metadata
-        $order->update_meta_data( '_paymentio_receipt_status', 'rejected' );
-        $order->update_meta_data( '_paymentio_rejection_reason', $reason_text );
-        $order->update_meta_data( '_paymentio_receipt_rejected_by', $admin_name );
-        $order->update_meta_data( '_paymentio_receipt_rejected_at', current_time( 'mysql' ) );
-        $order->save();
+            // Save order metadata
+            $order->update_meta_data( '_paymentio_receipt_status', 'rejected' );
+            $order->update_meta_data( '_paymentio_rejection_reason', $reason_text );
+            $order->update_meta_data( '_paymentio_receipt_rejected_by', $admin_name );
+            $order->update_meta_data( '_paymentio_receipt_rejected_at', current_time( 'mysql' ) );
+            $order->save();
+        } finally {
+            self::$suppress_order_sync = false;
+        }
 
         // 3. Update transaction record
         $tx = self::get_by_order_id( $receipt->order_id );
         if ( $tx ) {
-            self::update( $tx->id, array(
+            self::update_by_id( $tx->id, array(
                 'status'  => 'failed',
                 'message' => 'رسید کارت به کارت رد شد: ' . $reason_text,
             ) );

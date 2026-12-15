@@ -238,9 +238,9 @@ class Paymentio_Gateway_Zarinpal extends Paymentio_Gateway_Base {
      * Handle callback verification from Zarinpal
      */
     public function process_callback() {
-        $order_id  = isset( $_GET['wc_order'] ) ? absint( $_GET['wc_order'] ) : 0;
-        $authority = isset( $_GET['Authority'] ) ? sanitize_text_field( $_GET['Authority'] ) : ( $_GET['authority'] ?? '' );
-        $status    = isset( $_GET['Status'] ) ? sanitize_text_field( $_GET['Status'] ) : ( $_GET['status'] ?? '' );
+        $order_id  = isset( $_REQUEST['wc_order'] ) ? absint( $_REQUEST['wc_order'] ) : 0;
+        $authority = isset( $_REQUEST['Authority'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['Authority'] ) ) : sanitize_text_field( wp_unslash( $_REQUEST['authority'] ?? '' ) );
+        $status    = isset( $_REQUEST['Status'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['Status'] ) ) : sanitize_text_field( wp_unslash( $_REQUEST['status'] ?? '' ) );
 
         if ( ! $order_id || empty( $authority ) ) {
             wp_safe_redirect( wc_get_checkout_url() );
@@ -253,16 +253,22 @@ class Paymentio_Gateway_Zarinpal extends Paymentio_Gateway_Base {
             exit;
         }
 
+        // Check if already paid before evaluating cancellation status
+        if ( $order->is_paid() ) {
+            Paymentio_DB::sync_pending_by_order_status( $order_id, $order->get_status() ?: 'completed' );
+            wp_safe_redirect( $this->get_return_url( $order ) );
+            exit;
+        }
+
+        // Ensure returned authority belongs to this order
+        if ( ! $this->verify_transaction_ownership( $order, $authority, '_paymentio_zarinpal_authority' ) ) {
+            $this->reject_unowned_callback( 'شناسه تراکنش زرین پال با این سفارش مطابقت ندارد.' );
+        }
+
         // Check user cancellation
         if ( 'OK' !== strtoupper( $status ) ) {
             $this->handle_failure( $order, 'پرداخت توسط کاربر در صفحه بانک لغو شد.', $authority );
             return;
-        }
-
-        // Check if already paid
-        if ( $order->is_paid() ) {
-            wp_safe_redirect( $this->get_return_url( $order ) );
-            exit;
         }
 
         $saved_amount = $order->get_meta( '_paymentio_zarinpal_amount' );

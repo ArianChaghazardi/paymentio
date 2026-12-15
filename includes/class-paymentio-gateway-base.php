@@ -160,51 +160,99 @@ abstract class Paymentio_Gateway_Base extends WC_Payment_Gateway {
     abstract public function process_callback();
 
     /**
+     * Verify that a provider transaction ID actually belongs to the given order
+     *
+     * @param WC_Order $order
+     * @param string   $transaction_id
+     * @param string   $meta_key
+     * @return bool
+     */
+    protected function verify_transaction_ownership( $order, $transaction_id, $meta_key ) {
+        $transaction_id = sanitize_text_field( (string) $transaction_id );
+        if ( '' === $transaction_id || ! $order ) {
+            return false;
+        }
+
+        $meta_tx = (string) $order->get_meta( $meta_key );
+        if ( '' !== $meta_tx && $meta_tx === $transaction_id ) {
+            return true;
+        }
+
+        $row = Paymentio_DB::get_by_transaction_id( $transaction_id );
+        if ( $row && (int) $row->order_id === (int) $order->get_id() ) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Reject an unowned/forged callback safely without altering order or legitimate pending transactions
+     *
+     * @param string $message
+     */
+    protected function reject_unowned_callback( $message ) {
+        wc_add_notice( $message, 'error' );
+        wp_safe_redirect( wc_get_checkout_url() );
+        exit;
+    }
+
+    /**
      * Complete order successfully and record in database
      *
      * @param WC_Order $order
-     * @param string $reference_id
-     * @param string $card_number
-     * @param string $transaction_id
-     * @param string $custom_message
+     * @param string   $reference_id
+     * @param string   $card_number
+     * @param string   $transaction_id
+     * @param string   $custom_message
      */
     protected function handle_success( $order, $reference_id, $card_number = '', $transaction_id = '', $custom_message = '' ) {
         $order_id = $order->get_id();
 
-        // Check if already processed
-        if ( ! $order->is_paid() ) {
-            $order->payment_complete( $reference_id );
+        Paymentio_DB::$suppress_order_sync = true;
+        try {
+            // Check if already processed
+            if ( ! $order->is_paid() ) {
+                // Save Paymentio meta before payment_complete triggers order status hooks
+                $order->update_meta_data( '_paymentio_gateway', $this->gateway_slug );
+                $order->update_meta_data( '_paymentio_reference_id', $reference_id );
+                if ( ! empty( $card_number ) ) {
+                    $order->update_meta_data( '_paymentio_card_number', $card_number );
+                }
+                $order->save();
 
-            $note = sprintf( 'پرداخت با موفقیت از طریق درگاه %s انجام شد.', $this->title );
-            if ( ! empty( $reference_id ) ) {
-                $note .= ' | شماره پیگیری: ' . $reference_id;
-            }
-            if ( ! empty( $card_number ) ) {
-                $note .= ' | شماره کارت: ' . $card_number;
-            }
-            $order->add_order_note( $note );
+                $order->payment_complete( $reference_id );
 
-            // Update order status if custom status configured
-            if ( ! empty( $this->success_status ) && 'processing' !== $this->success_status ) {
-                $order->update_status( $this->success_status, 'تغییر وضعیت خودکار توسط پیمنتیو' );
-            }
+                $note = sprintf( 'پرداخت با موفقیت از طریق درگاه %s انجام شد.', $this->title );
+                if ( ! empty( $reference_id ) ) {
+                    $note .= ' | شماره پیگیری: ' . $reference_id;
+                }
+                if ( ! empty( $card_number ) ) {
+                    $note .= ' | شماره کارت: ' . $card_number;
+                }
+                $order->add_order_note( $note );
 
-            // Save order meta
-            $order->update_meta_data( '_paymentio_gateway', $this->gateway_slug );
-            $order->update_meta_data( '_paymentio_reference_id', $reference_id );
-            if ( ! empty( $card_number ) ) {
-                $order->update_meta_data( '_paymentio_card_number', $card_number );
+                // Update order status if custom status configured
+                if ( ! empty( $this->success_status ) && 'processing' !== $this->success_status ) {
+                    $order->update_status( $this->success_status, 'تغییر وضعیت خودکار توسط پیمنتیو' );
+                }
             }
-            $order->save();
+        } finally {
+            Paymentio_DB::$suppress_order_sync = false;
         }
 
-        // Update database log
-        Paymentio_DB::update( $transaction_id ?: $order_id, array(
-            'status'       => 'completed',
-            'reference_id' => $reference_id,
-            'card_number'  => $card_number,
-            'message'      => $custom_message ?: 'تراکنش با موفقیت تایید شد.',
-        ) );
+        // Update database log by exact transaction_id (never misrouting numeric IDs as row PK)
+        Paymentio_DB::mark_payment_result(
+            $order_id,
+            $this->gateway_slug,
+            $transaction_id,
+            array(
+                'status'       => 'completed',
+                'reference_id' => $reference_id,
+                'card_number'  => $card_number,
+                'message'      => $custom_message ?: 'تراکنش با موفقیت تایید شد.',
+            )
+        );
 
         // Empty cart
         if ( function_exists( 'WC' ) && isset( WC()->cart ) ) {
@@ -222,8 +270,8 @@ abstract class Paymentio_Gateway_Base extends WC_Payment_Gateway {
      * Handle payment failure
      *
      * @param WC_Order $order
-     * @param string $error_message
-     * @param string $transaction_id
+     * @param string   $error_message
+     * @param string   $transaction_id
      */
     protected function handle_failure( $order, $error_message = '', $transaction_id = '' ) {
         $order_id = $order->get_id();
@@ -232,14 +280,30 @@ abstract class Paymentio_Gateway_Base extends WC_Payment_Gateway {
             $error_message = 'تراکنش توسط کاربر لغو شد یا در بانک انجام نگرفت.';
         }
 
-        $order->add_order_note( sprintf( 'خطا در پرداخت با درگاه %s: %s', $this->title, $error_message ) );
-        $order->update_status( 'failed', $error_message );
+        // Update database log for this specific attempt
+        Paymentio_DB::mark_payment_result(
+            $order_id,
+            $this->gateway_slug,
+            $transaction_id,
+            array(
+                'status'  => 'failed',
+                'message' => $error_message,
+            )
+        );
 
-        // Update database log
-        Paymentio_DB::update( $transaction_id ?: $order_id, array(
-            'status'  => 'failed',
-            'message' => $error_message,
-        ) );
+        // Guard: never downgrade an already-paid order (e.g. duplicate browser tab cancelled after payment)
+        if ( $order->is_paid() ) {
+            wp_safe_redirect( $this->get_return_url( $order ) );
+            exit;
+        }
+
+        Paymentio_DB::$suppress_order_sync = true;
+        try {
+            $order->add_order_note( sprintf( 'خطا در پرداخت با درگاه %s: %s', $this->title, $error_message ) );
+            $order->update_status( 'failed', $error_message );
+        } finally {
+            Paymentio_DB::$suppress_order_sync = false;
+        }
 
         wc_add_notice( sprintf( 'پرداخت ناموفق بود: %s', $error_message ), 'error' );
 

@@ -224,6 +224,7 @@ class Paymentio_Gateway_Payping extends Paymentio_Gateway_Base {
 
         // Check if already paid
         if ( $order->is_paid() ) {
+            Paymentio_DB::sync_pending_by_order_status( $order_id, $order->get_status() ?: 'completed' );
             wp_safe_redirect( $this->get_return_url( $order ) );
             exit;
         }
@@ -271,6 +272,11 @@ class Paymentio_Gateway_Payping extends Paymentio_Gateway_Base {
                     $card_pan = sanitize_text_field( $data['cardNumber'] );
                 }
             }
+        }
+
+        // Ensure paymentCode (when present) belongs to this order
+        if ( ! empty( $payment_code ) && ! $this->verify_transaction_ownership( $order, $payment_code, '_paymentio_payping_code' ) ) {
+            $this->reject_unowned_callback( 'شناسه تراکنش پی پینگ با این سفارش مطابقت ندارد.' );
         }
 
         // Check cancellation

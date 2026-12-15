@@ -229,11 +229,13 @@ $pending_receipts = Paymentio_DB::get_pending_receipts_count();
                                     <td><?php echo esc_html( $tx->customer_name ?: 'مشتری مهمان' ); ?></td>
                                     <td>
                                         <?php if ( 'completed' === $tx->status ) : ?>
-                                            <span class="paymentio-badge paymentio-badge-success">موفق</span>
+                                            <span class="paymentio-badge paymentio-badge-success" title="<?php echo esc_attr( $tx->message ); ?>">موفق</span>
                                         <?php elseif ( 'pending' === $tx->status ) : ?>
-                                            <span class="paymentio-badge paymentio-badge-warning">در انتظار پرداخت</span>
+                                            <span class="paymentio-badge paymentio-badge-warning" title="<?php echo esc_attr( $tx->message ); ?>">در انتظار پرداخت</span>
+                                        <?php elseif ( 'cancelled' === $tx->status ) : ?>
+                                            <span class="paymentio-badge paymentio-badge-secondary" title="<?php echo esc_attr( $tx->message ); ?>">لغو شده</span>
                                         <?php else : ?>
-                                            <span class="paymentio-badge paymentio-badge-danger">ناموفق</span>
+                                            <span class="paymentio-badge paymentio-badge-danger" title="<?php echo esc_attr( $tx->message ); ?>">ناموفق</span>
                                         <?php endif; ?>
                                     </td>
                                     <td><?php echo esc_html( Paymentio_Helper::to_persian_digits( $tx->created_at ) ); ?></td>

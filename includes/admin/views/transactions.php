@@ -49,6 +49,7 @@ $total_pages  = ceil( $total_items / $per_page );
                     <option value="">همه وضعیت ها</option>
                     <option value="completed" <?php selected( $status, 'completed' ); ?>>تراکنش های موفق</option>
                     <option value="failed" <?php selected( $status, 'failed' ); ?>>تراکنش های ناموفق</option>
+                    <option value="cancelled" <?php selected( $status, 'cancelled' ); ?>>تراکنش های لغو شده</option>
                     <option value="pending" <?php selected( $status, 'pending' ); ?>>در انتظار پرداخت</option>
                 </select>
 
@@ -140,9 +141,11 @@ $total_pages  = ceil( $total_items / $per_page );
                                 </td>
                                 <td>
                                     <?php if ( 'completed' === $tx->status ) : ?>
-                                        <span class="paymentio-badge paymentio-badge-success">موفق</span>
+                                        <span class="paymentio-badge paymentio-badge-success" title="<?php echo esc_attr( $tx->message ); ?>">موفق</span>
                                     <?php elseif ( 'pending' === $tx->status ) : ?>
-                                        <span class="paymentio-badge paymentio-badge-warning">در انتظار پرداخت</span>
+                                        <span class="paymentio-badge paymentio-badge-warning" title="<?php echo esc_attr( $tx->message ); ?>">در انتظار پرداخت</span>
+                                    <?php elseif ( 'cancelled' === $tx->status ) : ?>
+                                        <span class="paymentio-badge paymentio-badge-secondary" title="<?php echo esc_attr( $tx->message ); ?>">لغو شده</span>
                                     <?php else : ?>
                                         <span class="paymentio-badge paymentio-badge-danger" title="<?php echo esc_attr( $tx->message ); ?>">ناموفق</span>
                                     <?php endif; ?>

@@ -3,7 +3,7 @@
  * Plugin Name: پیمنتیو | سامانه جامع مدیریت درگاه های پرداخت ووکامرس
  * Plugin URI: https://hectortm.ir/paymentio
  * Description: افزونه جامع و مدرن درگاه های پرداخت ووکامرس، پرداخت کارت به کارت و مدیریت فیش های واریزی، هدایت خودکار بانکی و گزارش هوشمند تراکنش ها.
- * Version: 1.3.2
+ * Version: 1.3.3
  * Author: آرین چقازردی
  * Author URI: https://arianchaghazardi.ir
  * Developer: هکتورتیم
@@ -25,7 +25,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Define Plugin Constants
-define( 'PAYMENTIO_VERSION', '1.3.2' );
+define( 'PAYMENTIO_VERSION', '1.3.3' );
 define( 'PAYMENTIO_FILE', __FILE__ );
 define( 'PAYMENTIO_PATH', plugin_dir_path( __FILE__ ) );
 define( 'PAYMENTIO_URL', plugin_dir_url( __FILE__ ) );
@@ -76,16 +76,30 @@ function paymentio_bootstrap() {
         return;
     }
 
-    // Auto-update database tables on version change
+    // Auto-update database tables and reconcile historical pending transactions on upgrade
     if ( get_option( 'paymentio_version' ) !== PAYMENTIO_VERSION ) {
         require_once PAYMENTIO_PATH . 'includes/class-paymentio-db.php';
         Paymentio_DB::create_tables();
         update_option( 'paymentio_version', PAYMENTIO_VERSION );
     }
 
+    if ( version_compare( (string) get_option( 'paymentio_db_reconciled_version', '0.0.0' ), '1.3.3', '<' ) ) {
+        add_action( 'init', 'paymentio_run_pending_tx_reconciliation', 99 );
+    }
+
     // Load Core Plugin
     require_once PAYMENTIO_PATH . 'includes/class-paymentio.php';
     Paymentio::instance();
+}
+
+/**
+ * Run one-time transaction status reconciliation after WooCommerce init
+ */
+function paymentio_run_pending_tx_reconciliation() {
+    if ( class_exists( 'Paymentio_DB' ) ) {
+        Paymentio_DB::reconcile_pending_transactions();
+        update_option( 'paymentio_db_reconciled_version', '1.3.3' );
+    }
 }
 
 /**

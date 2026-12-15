@@ -203,10 +203,10 @@ class Paymentio_Gateway_Zibal extends Paymentio_Gateway_Base {
      * Handle callback verification from Zibal
      */
     public function process_callback() {
-        $order_id = isset( $_GET['wc_order'] ) ? absint( $_GET['wc_order'] ) : 0;
-        $track_id = isset( $_GET['trackId'] ) ? sanitize_text_field( $_GET['trackId'] ) : '';
-        $success  = isset( $_GET['success'] ) ? sanitize_text_field( $_GET['success'] ) : '';
-        $status   = isset( $_GET['status'] ) ? sanitize_text_field( $_GET['status'] ) : '';
+        $order_id = isset( $_REQUEST['wc_order'] ) ? absint( $_REQUEST['wc_order'] ) : ( isset( $_REQUEST['orderId'] ) ? absint( $_REQUEST['orderId'] ) : 0 );
+        $track_id = isset( $_REQUEST['trackId'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['trackId'] ) ) : '';
+        $success  = isset( $_REQUEST['success'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['success'] ) ) : '';
+        $status   = isset( $_REQUEST['status'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['status'] ) ) : '';
 
         if ( ! $order_id || empty( $track_id ) ) {
             wp_safe_redirect( wc_get_checkout_url() );
@@ -219,16 +219,22 @@ class Paymentio_Gateway_Zibal extends Paymentio_Gateway_Base {
             exit;
         }
 
-        // Check user cancellation
+        // Check if already paid before evaluating cancellation parameters
+        if ( $order->is_paid() ) {
+            Paymentio_DB::sync_pending_by_order_status( $order_id, $order->get_status() ?: 'completed' );
+            wp_safe_redirect( $this->get_return_url( $order ) );
+            exit;
+        }
+
+        // Ensure returned trackId belongs to this order
+        if ( ! $this->verify_transaction_ownership( $order, $track_id, '_paymentio_zibal_track_id' ) ) {
+            $this->reject_unowned_callback( 'شناسه تراکنش بازگشتی با این سفارش مطابقت ندارد.' );
+        }
+
+        // Check user cancellation (Zibal sends success=1 and status=2 for paid unverified, status=1 if already verified)
         if ( '1' !== $success && '2' !== $status ) {
             $this->handle_failure( $order, 'پرداخت توسط کاربر در صفحه بانک لغو شد یا ناموفق بود.', $track_id );
             return;
-        }
-
-        // Check if already paid
-        if ( $order->is_paid() ) {
-            wp_safe_redirect( $this->get_return_url( $order ) );
-            exit;
         }
 
         $merchant = ( 'yes' === $this->sandbox ) ? 'zibal' : $this->merchant;
@@ -249,9 +255,17 @@ class Paymentio_Gateway_Zibal extends Paymentio_Gateway_Base {
         $result = (int) ( $data['result'] ?? 0 );
 
         if ( 100 === $result || 201 === $result ) {
-            $ref_number   = sanitize_text_field( $data['refNumber'] ?? '' );
-            $card_number  = sanitize_text_field( $data['cardNumber'] ?? '' );
-            $msg          = ( 201 === $result ) ? 'تراکنش قبلا تایید شده بود.' : 'تراکنش با موفقیت در زیبال تایید شد.';
+            $expected_amount = (int) ( $order->get_meta( '_paymentio_zibal_amount' ) ?: Paymentio_Helper::to_rial( $order->get_total(), $order->get_currency() ) );
+            $verified_amount = isset( $data['amount'] ) ? (int) $data['amount'] : 0;
+
+            if ( $verified_amount > 0 && $expected_amount > 0 && $verified_amount !== $expected_amount ) {
+                $this->handle_failure( $order, 'مبلغ تایید شده توسط درگاه با مبلغ سفارش مطابقت ندارد.', $track_id );
+                return;
+            }
+
+            $ref_number  = sanitize_text_field( $data['refNumber'] ?? '' );
+            $card_number = sanitize_text_field( $data['cardNumber'] ?? '' );
+            $msg         = ( 201 === $result ) ? 'تراکنش قبلا تایید شده بود.' : 'تراکنش با موفقیت در زیبال تایید شد.';
 
             $this->handle_success( $order, $ref_number ?: $track_id, $card_number, $track_id, $msg );
             return;

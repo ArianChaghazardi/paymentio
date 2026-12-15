@@ -98,6 +98,11 @@ class Paymentio {
         // Prevent guest checkout block when existing customer email is entered
         add_filter( 'woocommerce_checkout_posted_data', array( $this, 'filter_guest_checkout_account_creation' ) );
 
+        // Keep Paymentio transaction statuses synchronized with WooCommerce order lifecycle
+        add_action( 'woocommerce_order_status_changed', array( $this, 'sync_transactions_on_order_status_change' ), 20, 4 );
+        add_action( 'woocommerce_trash_order', array( $this, 'sync_transactions_on_order_trash' ), 20, 1 );
+        add_action( 'trashed_post', array( $this, 'sync_transactions_on_order_trash' ), 20, 1 );
+
         // Add action links to plugin list
         // add_filter( 'plugin_action_links_' . plugin_basename( PAYMENTIO_FILE ), array( $this, 'plugin_action_links' ) );
     }
@@ -364,7 +369,7 @@ class Paymentio {
                             // Update transaction record
                             $tx = Paymentio_DB::get_by_order_id( $order_id );
                             if ( $tx ) {
-                                Paymentio_DB::update( $tx->id, array(
+                                Paymentio_DB::update_by_id( $tx->id, array(
                                     'reference_id' => $tracking_code,
                                     'card_number'  => $payer_card ?: $card_number,
                                     'message'      => 'رسید پرداخت توسط مشتری ثبت شد و در انتظار تایید است.',
@@ -601,5 +606,30 @@ class Paymentio {
             }
         }
         return $data;
+    }
+
+    /**
+     * Keep Paymentio transactions synced when WooCommerce order status changes externally
+     *
+     * @param int      $order_id
+     * @param string   $old_status
+     * @param string   $new_status
+     * @param WC_Order $order
+     */
+    public function sync_transactions_on_order_status_change( $order_id, $old_status, $new_status, $order = null ) {
+        if ( class_exists( 'Paymentio_DB' ) ) {
+            Paymentio_DB::sync_pending_by_order_status( $order_id, $new_status );
+        }
+    }
+
+    /**
+     * Close pending Paymentio transactions when an order is moved to trash
+     *
+     * @param int $order_id
+     */
+    public function sync_transactions_on_order_trash( $order_id ) {
+        if ( class_exists( 'Paymentio_DB' ) && function_exists( 'wc_get_order' ) && wc_get_order( $order_id ) ) {
+            Paymentio_DB::sync_pending_by_order_status( $order_id, 'trash' );
+        }
     }
 }
