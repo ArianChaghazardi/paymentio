@@ -104,11 +104,11 @@ class Paymentio_Gateway_Payping extends Paymentio_Gateway_Base {
         if ( ! empty( $mobile ) ) {
             $clean_mobile = Paymentio_Helper::to_english_digits( $mobile );
             $clean_mobile = preg_replace( '/[^0-9]/', '', $clean_mobile );
-            if ( str_starts_with( $clean_mobile, '0098' ) ) {
+            if ( 0 === strpos( $clean_mobile, '0098' ) ) {
                 $clean_mobile = '0' . substr( $clean_mobile, 4 );
-            } elseif ( str_starts_with( $clean_mobile, '98' ) && strlen( $clean_mobile ) === 12 ) {
+            } elseif ( 0 === strpos( $clean_mobile, '98' ) && strlen( $clean_mobile ) === 12 ) {
                 $clean_mobile = '0' . substr( $clean_mobile, 2 );
-            } elseif ( strlen( $clean_mobile ) === 10 && str_starts_with( $clean_mobile, '9' ) ) {
+            } elseif ( strlen( $clean_mobile ) === 10 && 0 === strpos( $clean_mobile, '9' ) ) {
                 $clean_mobile = '0' . $clean_mobile;
             }
             if ( preg_match( '/^09[0-9]{9}$/', $clean_mobile ) ) {

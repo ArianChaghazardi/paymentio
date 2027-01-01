@@ -172,4 +172,8 @@ $current_desc       = $unified_settings['description'] ?? 'پرداخت با ک�
             </div>
         </form>
     </div>
+
+    <?php if ( class_exists( 'Paymentio_Licensio_Client' ) ) : ?>
+        <?php Paymentio_Licensio_Client::render_settings_box(); ?>
+    <?php endif; ?>
 </div>

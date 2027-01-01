@@ -3,7 +3,8 @@
  * Plugin Name: پیمنتیو | سامانه جامع مدیریت درگاه های پرداخت ووکامرس
  * Plugin URI: https://hectortm.ir/paymentio
  * Description: افزونه جامع و مدرن درگاه های پرداخت ووکامرس، پرداخت کارت به کارت و مدیریت فیش های واریزی، هدایت خودکار بانکی و گزارش هوشمند تراکنش ها.
- * Version: 1.3.3
+ * Version: 1.4.0
+ * Update URI: https://sourcio.ir/licensio/paymentio
  * Author: آرین چقازردی
  * Author URI: https://arianchaghazardi.ir
  * Developer: هکتورتیم
@@ -25,7 +26,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Define Plugin Constants
-define( 'PAYMENTIO_VERSION', '1.3.3' );
+define( 'PAYMENTIO_VERSION', '1.4.0' );
 define( 'PAYMENTIO_FILE', __FILE__ );
 define( 'PAYMENTIO_PATH', plugin_dir_path( __FILE__ ) );
 define( 'PAYMENTIO_URL', plugin_dir_url( __FILE__ ) );
@@ -70,6 +71,12 @@ function paymentio_declare_compatibility() {
  */
 add_action( 'plugins_loaded', 'paymentio_bootstrap', 11 );
 function paymentio_bootstrap() {
+    // Load License & Auto-Update Client regardless of WooCommerce activation status
+    require_once PAYMENTIO_PATH . 'includes/class-paymentio-licensio-client.php';
+    if ( class_exists( 'Paymentio_Licensio_Client' ) ) {
+        Paymentio_Licensio_Client::init( PAYMENTIO_FILE, PAYMENTIO_VERSION );
+    }
+
     // Check WooCommerce Dependency
     if ( ! class_exists( 'WooCommerce' ) ) {
         add_action( 'admin_notices', 'paymentio_woocommerce_missing_notice' );
